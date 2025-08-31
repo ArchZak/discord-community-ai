@@ -1,0 +1,73 @@
+name: CI - Build and Test
+
+on:
+  push:
+    branches: [ main, develop, ci-cd ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  dotnet-build:
+    name: .NET Build and Test
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '9.0.x'
+        
+    - name: Restore dependencies
+      run: dotnet restore
+      
+    - name: Build solution
+      run: dotnet build --no-restore --configuration Release
+      
+    - name: Run tests
+      run: dotnet test --no-build --configuration Release --verbosity normal
+
+  python-build:
+    name: Python Build and Syntax Check
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        python-version: ['3.9', '3.10', '3.11']
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Syntax check
+      run: |
+        python -m py_compile discord_bot.py
+        python -m py_compile process_exports.py
+        
+    - name: Import test
+      run: |
+        python -c "import discord_bot; print('Discord bot imports successfully')"
+        python -c "import process_exports; print('Process exports imports successfully')"
+
+  docker-build:
+    name: Docker Build Test
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Build Docker image
+      run: docker build -f DiscordChatExporter.Cli.dockerfile -t discord-exporter-test .
